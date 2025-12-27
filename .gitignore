@@ -1,0 +1,32 @@
+# Environment variables - DO NOT COMMIT
+.env
+
+# Log files
+*.log
+printer_query.log
+monthly_report_*.log
+
+# Generated CSV files
+printer_log_*.csv
+
+# Generated Excel reports
+report for *.xlsx
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+venv/
+env/
+ENV/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
