@@ -1,115 +1,224 @@
-# Printer Usage Data Collection & Report System
+# Printer Meter Report Automation
 
-Automated system for collecting printer usage data and generating Excel reports.
+A Python-based IT automation tool for collecting printer meter readings and generating a standardized monthly Excel report.
 
-## Quick Start
+The project was developed as an in-house alternative to a third-party meter-reading service. It reduces the manual work involved in collecting page counters from multiple network printers and preparing the monthly usage report.
 
-1. **Install dependencies:**
-   ```bash
-   pip3 install -r requirements.txt
-   ```
+## Overview
 
-2. **Run the report:**
-   ```bash
-   ./run_monthly_report.sh
-   ```
+The tool:
 
-   The script will automatically check if today is the last workday of the month (work week: Sunday-Thursday). If conditions are met, it will show a desktop notification and proceed with the report. Otherwise, it exits quietly.
+- Queries network printers over SNMP
+- Collects black-and-white and color page counters
+- Stores the raw results in a timestamped CSV file
+- Generates an Excel report with Hebrew column headers
+- Creates log files for troubleshooting
+- Can be scheduled to run on the last working day of each month
 
-   Or run individual steps manually:
-   ```bash
-   python3 printers.py              # Collect printer data
-   python3 create_clean_report.py  # Generate report
-   ```
+The configured working week is Sunday through Thursday.
 
-## How It Works
+## Workflow
 
-### Automatic Monthly Execution
+The automated process is managed by `run_monthly_report.sh`:
 
-The script is designed to run automatically on the last workday of each month. When run via cron:
+1. `check_last_workday.py` checks whether the current date is the last working day of the month.
+2. A desktop notification is displayed before report generation begins.
+3. `printers.py` queries the configured printers and writes the results to a CSV file.
+4. `create_clean_report.py` processes the collected counters and generates the Excel report.
+5. Execution details are written to a monthly log file.
 
-1. **Date Check**: Verifies if today is the last workday of the month (work week: Sunday-Thursday)
-   - Today must be a workday (Sunday through Thursday)
-   - Tomorrow must be either Friday or the 1st of the next month
-2. **Notification**: If conditions are met, shows desktop notification: "Last workday of the month: Send Printer Report"
-3. **Report Generation**: Proceeds with data collection and report generation
-4. **Quiet Exit**: If conditions are not met, exits silently without generating output
+The black-and-white total is calculated by combining the large- and small-page black-and-white counters. The color total is calculated in the same way.
 
-### Manual Execution
+## Requirements
 
-When you run the script manually, it will:
-1. Check if today is the last workday (same logic as above)
-2. If conditions are met: show notification and proceed
-3. If conditions are not met: exit quietly
-4. Collect data from all 6 printers via SNMP
-5. Generate a single Excel report with Hebrew columns only:
-   - דגם (Model)
-   - מספר מכשיר (Device Number)
-   - מונה נוכחי (Current Counter)
-6. Save the report as `report for YYYY-MM-DD.xlsx` (date format)
+- Python 3
+- Linux or another environment capable of running the provided shell script
+- Network access to the configured printers
+- SNMP enabled on each printer
+- The `snmpget` command-line tool
+- `cron` for scheduled execution
+- `zenity`, `notify-send`, or `plyer` for desktop notifications
 
-## Report Format
+Install the required Python packages:
 
-The report includes only Hebrew columns:
-- **דגם**: Printer model
-- **מספר מכשיר**: Device identifier (B&W and Color entries for each printer)
-- **מונה נוכחי**: Total page count (B&W and Color)
+```bash
+pip3 install -r requirements.txt
+```
 
-## Files Generated
+On Ubuntu or Debian, install the SNMP tools with:
 
-### Data Files:
-- `printer_log_YYYYMMDD_HHMMSS.csv` - Raw printer data
-- `printer_query.log` - Detailed SNMP logs
+```bash
+sudo apt-get install snmp
+```
 
-### Reports:
-- `report for YYYY-MM-DD.xlsx` - Excel report with Hebrew columns only
+On Fedora or RHEL:
 
-## Printer Configuration
+```bash
+sudo dnf install net-snmp-utils
+```
 
-Printer IP addresses are configured in the `.env` file. Copy `.env.example` to `.env` and fill in your actual IP addresses.
+## Configuration
 
-| Printer | Model | Environment Variable |
-|---------|-------|---------------------|
-| 14e150.tlv | iR-ADV C356 III | `PRINTER_14E150_IP` |
-| 15s182.tlv | iR-ADV C3930i | `PRINTER_15S182_IP` |
-| 16e160.tlv | iR-ADV C3530 III | `PRINTER_16E160_IP` |
-| 16n180.tlv | iR-ADV C3530 III | `PRINTER_16N180_IP` |
-| 17e220.tlv | iR-ADV C3530 III | `PRINTER_17E220_IP` |
-| 17n180.tlv | iR-ADV C3530 III | `PRINTER_17N180_IP` |
+Printer IP addresses are loaded from a local `.env` file.
 
-**Important:** The `.env` file must be configured before running the script. See `.env.example` for the template.
+Create the file in the project directory and define the environment variables required by `printers.py`.
 
-## Troubleshooting
+The `.env` file must not be committed to the repository.
 
-### Can't connect to printers?
-- Verify your `.env` file is configured with correct IP addresses
-- Check network connectivity to your printer IPs
-- Verify SNMP is enabled on printers
-- Check firewall settings
+Internal IP addresses, hostnames, device identifiers, SNMP credentials, and generated reports should also remain outside version control.
 
-### Report not generating?
-- Check that CSV file was created: `ls printer_log_*.csv`
-- Verify all printers are accessible
-- Check log files for errors
+## Usage
 
-## Automation
+### Run the scheduled monthly process
 
-To set up automatic monthly reports, add this to your crontab:
+```bash
+./run_monthly_report.sh
+```
+
+If the current date is not the last working day of the month, the script exits without collecting data or generating a report.
+
+If the date check succeeds, the script displays a notification and starts the complete reporting process.
+
+### Collect printer data manually
+
+```bash
+python3 printers.py
+```
+
+This command queries the configured printers and creates a timestamped CSV file.
+
+### Generate a report manually
+
+Generate a report from the most recently modified printer CSV file:
+
+```bash
+python3 create_clean_report.py
+```
+
+Generate a report from a specific CSV file:
+
+```bash
+python3 create_clean_report.py printer_log_YYYYMMDD_HHMMSS.csv
+```
+
+## Generated Files
+
+### Raw data
+
+```text
+printer_log_YYYYMMDD_HHMMSS.csv
+```
+
+Contains the raw printer counters and query information.
+
+### SNMP log
+
+```text
+printer_query.log
+```
+
+Contains SNMP query results, errors, and connection information.
+
+### Monthly execution log
+
+```text
+monthly_report_YYYYMMDD.log
+```
+
+Contains the output from the scheduled collection and report-generation process.
+
+### Excel report
+
+```text
+report for YYYY-MM-DD.xlsx
+```
+
+The report contains the following columns:
+
+| Column | Description |
+| --- | --- |
+| דגם | Printer model |
+| מספר מכשיר | Device identifier and counter type |
+| מונה נוכחי | Current page count |
+
+Each printer has separate rows for black-and-white and color counters.
+
+## Scheduling
+
+Open the current user's crontab:
 
 ```bash
 crontab -e
 ```
 
-Add this line to run daily at 11:00 AM:
+Add an entry such as:
 
+```text
+0 11 * * * /path/to/printer-meter-report/run_monthly_report.sh
 ```
-0 11 * * * /home/mecooper/printers-tlv-script/run_monthly_report.sh
+
+Replace `/path/to/printer-meter-report` with the local path to the project.
+
+The cron job runs every day at 11:00. The date-checking script determines whether the reporting process should continue.
+
+## Project Structure
+
+```text
+.
+|-- check_last_workday.py
+|-- printers.py
+|-- create_clean_report.py
+|-- run_monthly_report.sh
+|-- requirements.txt
+`-- README.md
 ```
 
-**Important:** Replace `/home/mecooper/printers-tlv-script` with the actual path where the script is located.
+- `check_last_workday.py` checks the date and displays the notification.
+- `printers.py` collects printer counters over SNMP and exports them to CSV.
+- `create_clean_report.py` processes the collected data and creates the Excel report.
+- `run_monthly_report.sh` runs the complete monthly workflow.
+- `requirements.txt` lists the required Python packages.
 
-The script will automatically detect the last workday of each month and generate the report only on that day.
+## Data Protection
 
-## Support
+This project processes information from internal network devices.
 
-For questions, check the log files in the directory.
+Before publishing or sharing the project:
+
+- Replace internal printer names with generic identifiers
+- Remove internal device and asset numbers
+- Do not include real IP addresses
+- Do not commit `.env` files
+- Do not commit generated CSV, Excel, or log files
+- Review the Git history for previously committed internal information
+
+## Troubleshooting
+
+### `snmpget` is not available
+
+Install the appropriate SNMP package for the operating system and confirm that the following command works:
+
+```bash
+snmpget --version
+```
+
+### A printer cannot be reached
+
+- Confirm that its IP address is configured
+- Verify that the device is reachable from the current network
+- Confirm that SNMP is enabled
+- Check network and firewall restrictions
+- Review `printer_query.log`
+
+### No CSV file was created
+
+- Run `printers.py` directly
+- Review its terminal output
+- Confirm that all dependencies are installed
+- Check `printer_query.log`
+
+### The Excel report was not created
+
+- Confirm that a valid `printer_log_*.csv` file exists
+- Run `create_clean_report.py` directly
+- Review the terminal output for missing columns or invalid counter values
